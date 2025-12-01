@@ -269,13 +269,13 @@ if (existingItem) {
       };
 
       // Persister en backend si utilisateur connecté
-      // Persister en backend si utilisateur connecté
       if (state.user) {
-        // L'action ADD_TO_CART est censée ajouter la quantité spécifiée au panier.
-        // Le backend gère l'incrémentation si l'article existe.
-        // Nous appelons toujours 'add' avec la quantité ajoutée (action.payload.quantity).
-        // Le `action.payload` contient l'article complet, y compris la quantité ajoutée.
-        persistCartActionToBackend('add', action.payload, state.user);
+        persistCartActionToBackend('clear', undefined, state.user);
+      }
+
+      // Vider le localStorage pour éviter que le panier se recharge au refresh
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('milna-cart');
       }
 
       return newState;
