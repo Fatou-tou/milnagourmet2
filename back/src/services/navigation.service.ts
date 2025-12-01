@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../config/database.js';
 import { AppError } from '../utils/AppError.js';
 
-const prisma = new PrismaClient();
+
 
 class NavigationService {
   async getNavigation() {

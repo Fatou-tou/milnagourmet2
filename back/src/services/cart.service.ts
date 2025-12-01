@@ -32,8 +32,20 @@ class CartService {
 
       if (existingItem) {
         // Mettre à jour la quantité
+        // Récupérer le prix du produit depuis la base de données
+        const { prisma } = await import('../config/database.js');
+        const produit = await prisma.produit.findUnique({
+          where: { id: produitId }
+        });
+
+        if (!produit) {
+          throw new Error('Produit non trouvé');
+        }
+
         await this.cartRepository.updateItem(existingItem.id, {
-          quantite: existingItem.quantite + quantite
+          quantite: existingItem.quantite + quantite,
+          // Mettre à jour le prix au cas où il aurait changé
+          prix: produit.prix
         });
       } else {
         // Récupérer le prix du produit depuis la base de données

@@ -97,6 +97,7 @@ const persistCartActionToBackend = async (
       case 'add':
         if (item) {
           console.log(`Persistance: ajout de ${item.quantity} x ${item.id.split('-')[0]}`);
+          // La quantité est la quantité ajoutée, ce qui est correct pour le backend
           await cartService.addToCart({
             productId: item.id.split('-')[0],
             quantity: item.quantity
@@ -106,6 +107,7 @@ const persistCartActionToBackend = async (
       case 'update':
         if (item) {
           console.log(`Persistance: mise à jour de ${item.id.split('-')[0]} à ${item.quantity}`);
+          // La quantité est la nouvelle quantité totale, ce qui est correct pour le backend
           await cartService.updateCartItem({
             productId: item.id.split('-')[0],
             quantity: item.quantity
@@ -160,7 +162,48 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
       // Persister en backend si utilisateur connecté
       if (state.user) {
-        persistCartActionToBackend('add', action.payload, state.user);
+        // L'action ADD_TO_CART est déjà gérée par le backend en ajoutant la quantité.
+// Nous devons nous assurer que nous persistons la quantité *ajoutée* et non la quantité totale si l'article existe déjà.
+// Cependant, le payload contient déjà la quantité ajoutée.
+// Le problème est que le payload peut contenir un ID de produit avec des options (ex: 1-grand-fraise)
+// Le backend attend l'ID du produit (ex: 1) et la quantité ajoutée.
+// Le backend gère l'incrémentation si l'article existe.
+// Le problème est que si l'article existe, le payload est l'article initial (quantité 1), mais l'action est déclenchée pour une quantité totale.
+// La logique actuelle semble correcte pour l'ajout initial.
+// Le problème se situe dans la façon dont le `persistCartActionToBackend` est appelé.
+// Si l'article existe, nous devons persister la *différence* de quantité.
+// Cependant, l'action `ADD_TO_CART` est censée ajouter une nouvelle quantité.
+// La logique actuelle (ligne 163) est correcte si l'utilisateur clique sur "Ajouter au panier" pour ajouter 1 ou N unités.
+// Le problème est que si l'article existe, le `action.payload` contient la quantité *ajoutée* (ex: 1), mais le backend est appelé avec cette quantité.
+// Le backend va ajouter cette quantité à l'existant. C'est la bonne logique pour 'ADD_TO_CART'.
+// Le problème est probablement que le `ADD_TO_CART` est utilisé pour des mises à jour de quantité.
+
+// Laissons la logique ADD_TO_CART telle quelle, car elle est censée ajouter une nouvelle quantité.
+// Le problème est que le `persistCartActionToBackend` est appelé avec `action.payload` qui est l'article complet, mais nous n'avons besoin que de l'ID et de la quantité.
+// De plus, si l'article existe, la quantité dans `action.payload` est la quantité *ajoutée*, ce qui est correct pour le backend.
+// Laissons cette partie pour l'instant. Le problème est probablement ailleurs.
+
+// Correction: Le `persistCartActionToBackend` pour 'add' doit utiliser la quantité du payload, qui est la quantité ajoutée.
+// Le problème est que si l'article existe, nous ne voulons pas appeler 'add' mais 'update' avec la nouvelle quantité totale.
+// Non, le backend `addToCart` gère l'incrémentation. Donc, l'appel 'add' avec la quantité ajoutée est correct.
+// Le seul problème est que si l'article existe, le `action.payload` n'est pas l'article mis à jour, mais l'article initial.
+// L'action `ADD_TO_CART` est déclenchée avec l'article et la quantité à ajouter.
+// Si l'article existe, le reducer met à jour la quantité locale.
+// Le `persistCartActionToBackend` est appelé avec l'article initial.
+// Si l'article existe, nous devons appeler 'update' avec la nouvelle quantité totale.
+
+// Correction de la logique de persistance pour 'ADD_TO_CART'
+if (existingItem) {
+    // Si l'article existe, nous devons mettre à jour la quantité totale en backend.
+    // La nouvelle quantité totale est calculée dans le reducer.
+    const updatedItem = newItems.find(item => item.id === action.payload.id);
+    if (updatedItem) {
+        persistCartActionToBackend('update', updatedItem, state.user);
+    }
+} else {
+    // Si c'est un nouvel article, nous l'ajoutons.
+    persistCartActionToBackend('add', action.payload, state.user);
+}
       }
 
       return newState;
@@ -201,10 +244,20 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         cart: { items: newItems, ...totals }
       };
 
-      // Persister en backend si utilisateur connecté
-      if (state.user && updatedItem) {
-        persistCartActionToBackend('update', { ...updatedItem, quantity: action.payload.quantity }, state.user);
-      }
+	      // Persister en backend si utilisateur connecté
+	      if (state.user && updatedItem) {
+	        // Si la quantité est > 0, c'est une mise à jour. Sinon, c'est une suppression.
+	        if (action.payload.quantity > 0) {
+	          // La quantité est la nouvelle quantité totale, ce qui est correct pour le backend
+	          persistCartActionToBackend('update', { ...updatedItem, quantity: action.payload.quantity }, state.user);
+	        } else {
+	          // Si la quantité est 0, l'article est supprimé par le filtre (ligne 192).
+	          // Nous devons appeler 'remove' pour l'article qui vient d'être supprimé.
+	          // L'article supprimé est celui qui a la même ID que action.payload.id.
+	          // Nous utilisons l'ID de l'article pour la suppression.
+	          persistCartActionToBackend('remove', { id: action.payload.id } as CartItem, state.user);
+	        }
+	      }
 
       return newState;
     }
@@ -216,8 +269,13 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       };
 
       // Persister en backend si utilisateur connecté
+      // Persister en backend si utilisateur connecté
       if (state.user) {
-        persistCartActionToBackend('clear', undefined, state.user);
+        // L'action ADD_TO_CART est censée ajouter la quantité spécifiée au panier.
+        // Le backend gère l'incrémentation si l'article existe.
+        // Nous appelons toujours 'add' avec la quantité ajoutée (action.payload.quantity).
+        // Le `action.payload` contient l'article complet, y compris la quantité ajoutée.
+        persistCartActionToBackend('add', action.payload, state.user);
       }
 
       return newState;
