@@ -1,0 +1,447 @@
+// Schéma Prisma pour Milna Gourmet - Version avec IDs Auto-incrémentés
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url = env("DATABASE_URL")
+}
+
+// ============================================
+// UTILISATEURS ET AUTHENTIFICATION
+// ============================================
+
+model Utilisateur {
+  id             Int              @id @default(autoincrement())
+  telephone      String           @unique
+  nomComplet     String
+  zoneLivraison  String
+  password       String
+  tokenVersion   Int              @default(0)
+  role           String?          @default("USER")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  commandes     Commande[]
+  paniers       Panier[]
+
+  @@map("users")
+}
+
+// ============================================
+// PANIERS
+// ============================================
+
+model Panier {
+  id            Int      @id @default(autoincrement())
+  utilisateurId Int
+  creeLe        DateTime @default(now())
+  modifieLe     DateTime @updatedAt
+
+  utilisateur Utilisateur    @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  elements    ElementPanier[]
+
+  @@map("carts")
+}
+
+model ElementPanier {
+  id       Int @id @default(autoincrement())
+  panierId Int
+  produitId Int
+  quantite Int
+  prix     Int
+
+  panier  Panier  @relation(fields: [panierId], references: [id], onDelete: Cascade)
+  produit Produit @relation(fields: [produitId], references: [id])
+
+  @@map("cart_items")
+}
+
+
+// ============================================
+// PRODUITS ET PROMOTIONS
+// ============================================
+
+model Produit {
+  id          Int              @id @default(autoincrement())
+  nom         String
+  categorie   CategorieProduit
+  categorieId Int?
+  prix        Int
+  description String?
+  image       String?
+  disponible  Boolean          @default(true)
+  archive     Boolean          @default(false)
+  creeLe      DateTime         @default(now())
+  modifieLe   DateTime         @updatedAt
+
+  elementsCommande ElementCommande[]
+  elementsPanier   ElementPanier[]
+  promotions       Promotion[]
+  categorieProduit CategorieProduitItem? @relation(fields: [categorieId], references: [id])
+
+  @@map("products")
+}
+
+enum CategorieProduit {
+  CREMEUX
+  LIQUIDE
+  CREATION
+}
+
+model CategorieProduitItem {
+  id          Int     @id @default(autoincrement())
+  nom         String
+  description String?
+  active      Boolean @default(true)
+  creeLe      DateTime @default(now())
+  modifieLe   DateTime @updatedAt
+
+  produits Produit[]
+
+  @@map("product_categories")
+}
+
+model Promotion {
+  id              Int           @id @default(autoincrement())
+  produitId       Int
+  active          Boolean       @default(true)
+  typeReduction   TypeReduction
+  valeurReduction Float
+  dateDebut       DateTime
+  dateFin         DateTime
+  creeLe          DateTime      @default(now())
+
+  produit Produit @relation(fields: [produitId], references: [id], onDelete: Cascade)
+
+  @@map("promotions")
+}
+
+enum TypeReduction {
+  POURCENTAGE
+  MONTANT_FIXE
+}
+
+// ============================================
+// COMMANDES
+// ============================================
+
+model Commande {
+  id              Int            @id @default(autoincrement())
+  utilisateurId   Int?
+  nomClient       String
+  telephoneClient String
+  statut          StatutCommande @default(EN_ATTENTE)
+  montantTotal    Int
+  fraisLivraison  Int            @default(0)
+  notes           String?
+  creeLe          DateTime       @default(now())
+  modifieLe       DateTime       @updatedAt
+
+  utilisateur             Utilisateur?            @relation(fields: [utilisateurId], references: [id])
+  elements                ElementCommande[]
+  creationsPersonnalisees CreationPersonnalisee[]
+  zoneLivraison           ZoneLivraison?          @relation(fields: [zoneLivraisonId], references: [id])
+  zoneLivraisonId         Int?
+  livreur                 Livreur?                @relation(fields: [livreurId], references: [id])
+  livreurId               Int?
+
+  @@map("orders")
+}
+
+enum StatutCommande {
+  EN_ATTENTE
+  CONFIRMEE
+  EN_PREPARATION
+  PRETE
+  LIVREE
+  ANNULEE
+}
+
+model ElementCommande {
+  id         Int @id @default(autoincrement())
+  commandeId Int
+  produitId  Int
+  quantite   Int
+  prix       Int
+
+  commande Commande @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  produit  Produit  @relation(fields: [produitId], references: [id])
+
+  @@map("order_items")
+}
+
+// ============================================
+// CRÉATIONS PERSONNALISÉES
+// ============================================
+
+model CreationPersonnalisee {
+  id         Int @id @default(autoincrement())
+  commandeId Int
+  tailleId   Int
+  quantite   Int @default(1)
+  prix       Int
+
+  commande Commande          @relation(fields: [commandeId], references: [id], onDelete: Cascade)
+  taille   TailleCreation    @relation(fields: [tailleId], references: [id])
+  fruits   FruitCreation[]
+  sauces   SauceCreation[]
+  cereales CerealeCreation[]
+
+  @@map("custom_creations")
+}
+
+// Table de liaison : Fruits dans une création
+model FruitCreation {
+  id                      Int @id @default(autoincrement())
+  creationPersonnaliseeId Int
+  fruitId                 Int
+
+  creation CreationPersonnalisee @relation(fields: [creationPersonnaliseeId], references: [id], onDelete: Cascade)
+  fruit    Fruit                 @relation(fields: [fruitId], references: [id])
+
+  @@map("creation_fruits")
+}
+
+// Table de liaison : Sauces dans une création
+model SauceCreation {
+  id                      Int @id @default(autoincrement())
+  creationPersonnaliseeId Int
+  sauceId                 Int
+
+  creation CreationPersonnalisee @relation(fields: [creationPersonnaliseeId], references: [id], onDelete: Cascade)
+  sauce    Sauce                 @relation(fields: [sauceId], references: [id])
+
+  @@map("creation_sauces")
+}
+
+// Table de liaison : Céréales dans une création
+model CerealeCreation {
+  id                      Int @id @default(autoincrement())
+  creationPersonnaliseeId Int
+  cerealeId               Int
+
+  creation CreationPersonnalisee @relation(fields: [creationPersonnaliseeId], references: [id], onDelete: Cascade)
+  cereale  Cereale               @relation(fields: [cerealeId], references: [id])
+
+  @@map("creation_cereales")
+}
+
+// ============================================
+// OPTIONS DE CRÉATION (Ingrédients)
+// ============================================
+
+model Fruit {
+  id             Int      @id @default(autoincrement())
+  nom            String   @unique
+  image          String?
+  disponible     Boolean  @default(true)
+  ordreAffichage Int      @default(0)
+  creeLe         DateTime @default(now())
+
+  creations FruitCreation[]
+
+  @@map("fruits")
+}
+
+model Sauce {
+  id             Int      @id @default(autoincrement())
+  nom            String   @unique
+  image          String?
+  disponible     Boolean  @default(true)
+  ordreAffichage Int      @default(0)
+  creeLe         DateTime @default(now())
+
+  creations SauceCreation[]
+
+  @@map("sauces")
+}
+
+model Cereale {
+  id             Int      @id @default(autoincrement())
+  nom            String   @unique
+  image          String?
+  disponible     Boolean  @default(true)
+  ordreAffichage Int      @default(0)
+  creeLe         DateTime @default(now())
+
+  creations CerealeCreation[]
+
+  @@map("cereales")
+}
+
+// Tailles pour les créations personnalisées
+model TailleCreation {
+  id               Int     @id @default(autoincrement())
+  nom              String  @unique
+  prix             Int
+  maxFruits        Int
+  maxSauces        Int
+  cerealesAutorise Boolean @default(false)
+  active           Boolean @default(true)
+  ordreAffichage   Int     @default(0)
+
+  creations CreationPersonnalisee[]
+
+  @@map("creation_sizes")
+}
+
+// ============================================
+// LIVRAISON
+// ============================================
+
+model ZoneLivraison {
+  id             Int      @id @default(autoincrement())
+  nom            String
+  fraisLivraison Int
+  tempsEstime    String
+  active         Boolean  @default(true)
+  creeLe         DateTime @default(now())
+
+  quartiers Quartier[]
+  commandes Commande[]
+  livreurs  Livreur[]
+
+  @@map("delivery_zones")
+}
+
+model Quartier {
+  id              Int    @id @default(autoincrement())
+  nom             String
+  zoneLivraisonId Int
+
+  zone ZoneLivraison @relation(fields: [zoneLivraisonId], references: [id], onDelete: Cascade)
+
+  @@unique([nom, zoneLivraisonId])
+  @@map("neighborhoods")
+}
+
+model Livreur {
+  id              Int      @id @default(autoincrement())
+  nom             String
+  telephone       String
+  email           String   @unique
+  vehicule        String
+  active          Boolean  @default(true)
+  note            Float?
+  totalLivraisons Int      @default(0)
+  creeLe          DateTime @default(now())
+
+  zones     ZoneLivraison[]
+  commandes Commande[]
+
+  @@map("delivery_persons")
+}
+
+
+model Temoinage {
+  id          Int      @id @default(autoincrement())
+  nom         String
+  lieu        String
+  note        Int
+  commentaire String   @db.Text
+  avatar      String?  @db.LongText
+  date        DateTime
+  active      Boolean  @default(true)
+
+  @@map("testimonials")
+}
+
+model Contact {
+  id        Int      @id @default(autoincrement())
+  adresse   String
+  telephone String
+  email     String
+  whatsapp  String
+  modifieLe DateTime @updatedAt
+
+  horaires HoraireOuverture[]
+
+  @@map("contact")
+}
+
+model HoraireOuverture {
+  id        Int     @id @default(autoincrement())
+  contactId Int
+  jour      String
+  ouverture String?
+  fermeture String?
+  ferme     Boolean @default(false)
+  ordre     Int     @default(0)
+
+  contact Contact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@unique([contactId, jour])
+  @@map("opening_hours")
+}
+
+model ReseauSocial {
+  id         Int      @id @default(autoincrement())
+  plateforme String   @unique
+  url        String
+  active     Boolean  @default(true)
+  modifieLe  DateTime @updatedAt
+
+  @@map("social_media")
+}
+
+model Marque {
+  id        Int      @id @default(autoincrement())
+  logo      String
+  slogan    String
+  accroche  String
+  modifieLe DateTime @updatedAt
+
+  @@map("branding")
+}
+
+model SectionHero {
+  id          Int      @id @default(autoincrement())
+  titre       String
+  sousTitre   String   @db.Text
+  badge       String
+  modifieLe   DateTime @updatedAt
+
+  caracteristiques CaracteristiqueHero[]
+
+  @@map("hero_section")
+}
+
+model CaracteristiqueHero {
+  id         Int         @id @default(autoincrement())
+  heroId     Int
+  titre      String
+  description String     @db.Text
+  ordre      Int         @default(0)
+
+  hero SectionHero @relation(fields: [heroId], references: [id], onDelete: Cascade)
+
+  @@map("hero_features")
+}
+
+model SectionCatalogue {
+  id                    Int      @id @default(autoincrement())
+  titre                 String
+  description           String   @db.Text
+  titreCreation         String
+  descriptionCreation   String   @db.Text
+  boutonCreation        String
+  messageVide           String
+  messageVideSecondaire String
+  modifieLe             DateTime @updatedAt
+
+  @@map("catalog_section")
+}
+
+model Navigation {
+  id        Int      @id @default(autoincrement())
+  nom       String
+  href      String
+  ordre     Int      @default(0)
+  active    Boolean  @default(true)
+  modifieLe DateTime @updatedAt
+
+  @@map("navigation")
+}
