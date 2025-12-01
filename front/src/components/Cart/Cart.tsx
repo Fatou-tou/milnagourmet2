@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons';
 import { CustomerInfoModal } from './CustomerInfoModal';
 import { deliveryZoneService } from '@/services/deliveryZone';
-import { DeliveryZone } from '@/types';
+import { DeliveryZone, User } from '@/types';
 
 interface CartProps {
   isOpen: boolean;
@@ -22,10 +22,12 @@ export function Cart({ isOpen, onClose }: CartProps) {
 
   useEffect(() => {
     const fetchDeliveryZone = async () => {
-      if (state.user?.deliveryZoneId) {
+      if (state.user?.zoneLivraison) {
         try {
-          const zone = await deliveryZoneService.getDeliveryZoneById(state.user.deliveryZoneId);
-          setDeliveryZone(zone);
+          // Récupérer toutes les zones actives et trouver celle qui correspond au nom
+          const zones = await deliveryZoneService.getAllActive();
+          const zone = zones.find(z => z.name === state.user.zoneLivraison);
+          setDeliveryZone(zone || null);
         } catch (error) {
           console.error('Erreur lors de la récupération de la zone de livraison:', error);
           setDeliveryZone(null);
@@ -36,7 +38,7 @@ export function Cart({ isOpen, onClose }: CartProps) {
     };
 
     fetchDeliveryZone();
-  }, [state.user?.deliveryZoneId]);
+  }, [state.user?.zoneLivraison]);
 
   const updateQuantity = (id: string, quantity: number) => {
     if (quantity <= 0) {
@@ -66,7 +68,17 @@ export function Cart({ isOpen, onClose }: CartProps) {
     // Si l'utilisateur est connecté, procéder directement
     setIsOrdering(true);
     try {
-      await sendCartOrderToWhatsApp(state.cart, state.user);
+      // Adapter l'AuthUser au format User attendu par la fonction
+      const adaptedUser: User = {
+        id: state.user.id,
+        name: state.user.nomComplet,
+        phone: state.user.telephone,
+        deliveryZoneId: deliveryZone?.id || '',
+        orders: [],
+        createdAt: state.user.createdAt
+      };
+
+      await sendCartOrderToWhatsApp(state.cart, adaptedUser);
       dispatch({ type: 'ADD_TOAST', payload: {
         id: Date.now().toString(),
         type: 'success',
