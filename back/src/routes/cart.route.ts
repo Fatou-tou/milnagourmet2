@@ -22,4 +22,7 @@ router.delete('/:productId', cartController.removeFromCart.bind(cartController))
 // DELETE /api/cart - Vider le panier
 router.delete('/', cartController.clearCart.bind(cartController));
 
+// POST /api/cart/checkout - Procedure de checkout
+router.post('/checkout', cartController.checkout.bind(cartController));
+
 export default router;

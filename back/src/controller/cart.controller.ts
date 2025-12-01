@@ -156,3 +156,29 @@ class CartController {
 }
 
 export default new CartController();
+  // Procedure de checkout
+  async checkout(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = (req as any).user?.userId;
+
+      if (!userId) {
+        throw new AppError('Utilisateur non authentifie', StatusCodes.UNAUTHORIZED);
+      }
+
+      const result = await this.cartService.checkout(parseInt(userId));
+
+      res.status(StatusCodes.OK).json(
+        jsonResponse({
+          status: 'success',
+          message: 'Commande creee avec succes',
+          data: {
+            orderId: result.orderId,
+            totalAmount: result.totalAmount
+          }
+        })
+      );
+    } catch (error) {
+      next(error);
+}
+
+export default new CartController();

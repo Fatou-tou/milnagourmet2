@@ -1,5 +1,6 @@
 import cartRepository from '../repository/cart.repository.js';
 import type { CartWithItems, CreateCartItemData, UpdateCartItemData } from '../repository/cart.repository.js';
+import { prisma } from '../config/database.js';
 
 class CartService {
   private cartRepository = cartRepository;
@@ -136,6 +137,64 @@ class CartService {
       await this.cartRepository.mergeGuestCart(utilisateurId, guestItems);
     } catch (error) {
       console.error('Erreur dans le service lors de la fusion du panier guest:', error);
+      throw error;
+    }
+  }
+
+  // Procédure de checkout avec validation du stock
+  async checkout(utilisateurId: number): Promise<{ orderId: number; totalAmount: number }> {
+    try {
+      const cart = await this.cartRepository.findByUserId(utilisateurId);
+      if (!cart || !cart.elements || cart.elements.length === 0) {
+        throw new Error('Le panier est vide');
+      }
+
+      // Valider le stock pour chaque article
+      const { prisma } = await import('../config/database.js');
+      let totalAmount = 0;
+
+      for (const element of cart.elements) {
+        const product = await prisma.produit.findUnique({
+          where: { id: element.produitId }
+        });
+
+        if (!product) {
+          throw new Error(`Produit ${element.produitId} non trouvé`);
+        }
+
+        if (!product.disponible) {
+          throw new Error(`Le produit ${product.nom} n'est pas disponible`);
+        }
+
+        totalAmount += element.prix * element.quantite;
+      }
+
+      // Créer la commande
+      const commande = await prisma.commande.create({
+        data: {
+          utilisateurId,
+          nomClient: '', // À remplir depuis les données utilisateur
+          telephoneClient: '', // À remplir depuis les données utilisateur
+          montantTotal: totalAmount,
+          elements: {
+            create: cart.elements.map(element => ({
+              produitId: element.produitId,
+              quantite: element.quantite,
+              prix: element.prix
+            }))
+          }
+        }
+      });
+
+      // Vider le panier
+      await this.cartRepository.clearCart(cart.id);
+
+      return {
+        orderId: commande.id,
+        totalAmount
+      };
+    } catch (error) {
+      console.error('Erreur lors du checkout:', error);
       throw error;
     }
   }
