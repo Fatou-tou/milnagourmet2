@@ -8,7 +8,6 @@ export interface CartData {
   createdAt: string;
   updatedAt: string;
 }
-s
 
 export interface AddToCartData {
   productId: string;

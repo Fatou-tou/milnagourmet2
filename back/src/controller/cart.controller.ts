@@ -153,16 +153,14 @@ class CartController {
       next(error);
     }
   }
-}
 
-export default new CartController();
-  // Procedure de checkout
+  // Procédure de checkout
   async checkout(req: Request, res: Response, next: NextFunction) {
     try {
       const userId = (req as any).user?.userId;
 
       if (!userId) {
-        throw new AppError('Utilisateur non authentifie', StatusCodes.UNAUTHORIZED);
+        throw new AppError('Utilisateur non authentifié', StatusCodes.UNAUTHORIZED);
       }
 
       const result = await this.cartService.checkout(parseInt(userId));
@@ -170,7 +168,7 @@ export default new CartController();
       res.status(StatusCodes.OK).json(
         jsonResponse({
           status: 'success',
-          message: 'Commande creee avec succes',
+          message: 'Commande créée avec succès',
           data: {
             orderId: result.orderId,
             totalAmount: result.totalAmount
@@ -179,6 +177,8 @@ export default new CartController();
       );
     } catch (error) {
       next(error);
+    }
+  }
 }
 
 export default new CartController();
