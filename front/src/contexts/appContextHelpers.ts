@@ -91,33 +91,65 @@ const persistCartActionToBackend = async (
       return;
     }
 
+    // Ne pas persister les créations personnalisées (elles sont gérées directement via l'API backend dans CustomCreation.tsx)
+    if (item && item.id.includes('creation')) {
+      // Les créations personnalisées sont persistées via l'API backend
+      // (ex: CustomCreation.tsx appelle cartService.addCustomCreation).
+      // On évite de provoquer une double persistance côté frontend.
+      // Pour réduire le bruit en console, n'afficher ce message qu'en développement.
+      // in Vite: import.meta.env.DEV (non défini dans Node) — on vérifie donc la présence.
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if (typeof import.meta !== 'undefined' && (import.meta as any).env?.DEV) {
+          console.debug(`Persistance ignorée pour la création personnalisée: ${item.id} (gérée via API backend)`);
+        }
+      } catch (e) {
+        // En cas d'environnement sans import.meta (sécurité), on n'écrit rien.
+      }
+      return;
+    }
+
     const { cartService } = await import('@/services/cart');
+
+    // Fonction helper pour extraire l'ID réel
+    const extractProductId = (itemId: string) => {
+      if (itemId.startsWith('creation-')) {
+        // Pour les créations: "creation-123" -> "123"
+        return itemId.substring(9);
+      } else {
+        // Pour les produits réguliers: "1-1234567890" -> "1"
+        return itemId.split('-')[0];
+      }
+    };
 
     switch (action) {
       case 'add':
         if (item) {
-          console.log(`Persistance: ajout de ${item.quantity} x ${item.id.split('-')[0]}`);
+          const productId = extractProductId(item.id);
+          console.log(`Persistance: ajout de ${item.quantity} x ${productId}`);
           // La quantité est la quantité ajoutée, ce qui est correct pour le backend
           await cartService.addToCart({
-            productId: item.id.split('-')[0],
+            productId: productId,
             quantity: item.quantity
           });
         }
         break;
       case 'update':
         if (item) {
-          console.log(`Persistance: mise à jour de ${item.id.split('-')[0]} à ${item.quantity}`);
+          const productId = extractProductId(item.id);
+          console.log(`Persistance: mise à jour de ${productId} à ${item.quantity}`);
           // La quantité est la nouvelle quantité totale, ce qui est correct pour le backend
           await cartService.updateCartItem({
-            productId: item.id.split('-')[0],
+            productId: productId,
             quantity: item.quantity
           });
         }
         break;
       case 'remove':
         if (item) {
-          console.log(`Persistance: suppression de ${item.id.split('-')[0]}`);
-          await cartService.removeFromCart(item.id.split('-')[0]);
+          const productId = extractProductId(item.id);
+          console.log(`Persistance: suppression de ${productId}`);
+          await cartService.removeFromCart(productId);
         }
         break;
       case 'clear':

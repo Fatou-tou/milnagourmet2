@@ -22,6 +22,16 @@ router.delete('/:productId', cartController.removeFromCart.bind(cartController))
 // DELETE /api/cart - Vider le panier
 router.delete('/', cartController.clearCart.bind(cartController));
 
+// Routes pour les créations personnalisées
+// POST /api/cart/custom - Ajouter une création personnalisée au panier
+router.post('/custom', cartController.addCustomCreation.bind(cartController));
+
+// PUT /api/cart/custom - Mettre à jour une création personnalisée dans le panier
+router.put('/custom', cartController.updateCustomCreation.bind(cartController));
+
+// DELETE /api/cart/custom/:creationId - Supprimer une création personnalisée du panier
+router.delete('/custom/:creationId', cartController.removeCustomCreation.bind(cartController));
+
 // POST /api/cart/checkout - Procedure de checkout
 router.post('/checkout', cartController.checkout.bind(cartController));
 

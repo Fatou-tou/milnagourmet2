@@ -42,6 +42,7 @@ model Panier {
 
   utilisateur Utilisateur    @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
   elements    ElementPanier[]
+  creations   CreationPanier[]
 
   @@map("carts")
 }
@@ -57,6 +58,23 @@ model ElementPanier {
   produit Produit @relation(fields: [produitId], references: [id])
 
   @@map("cart_items")
+}
+
+// Créations personnalisées dans le panier
+model CreationPanier {
+  id         Int @id @default(autoincrement())
+  panierId   Int
+  tailleId   Int
+  quantite   Int @default(1)
+  prix       Int
+  fruits     String? // JSON string des fruits sélectionnés
+  sauces     String? // JSON string des sauces sélectionnées
+  cereales   String? // JSON string des céréales sélectionnées
+
+  panier Panier    @relation(fields: [panierId], references: [id], onDelete: Cascade)
+  taille TailleCreation @relation(fields: [tailleId], references: [id])
+
+  @@map("cart_creations")
 }
 
 
@@ -133,7 +151,7 @@ model Commande {
   utilisateurId   Int?
   nomClient       String
   telephoneClient String
-  statut          StatutCommande @default(EN_ATTENTE)
+  statut          StatutCommande @default(CONFIRMEE)
   montantTotal    Int
   fraisLivraison  Int            @default(0)
   notes           String?
@@ -284,6 +302,7 @@ model TailleCreation {
   ordreAffichage   Int     @default(0)
 
   creations CreationPersonnalisee[]
+  creationsPanier CreationPanier[]
 
   @@map("creation_sizes")
 }
@@ -445,3 +464,4 @@ model Navigation {
 
   @@map("navigation")
 }
+

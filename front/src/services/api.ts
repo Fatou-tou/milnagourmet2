@@ -230,11 +230,11 @@ class ApiService {
     const cerealesResp = await this.get('/api/creation/cereales');
     return {
       data: {
-        fruits: fruitsResp.data ?? [],
-        sauces: saucesResp.data ?? [],
-        cereales: cerealesResp.data ?? []
+        fruits: (fruitsResp.data as Array<{nom: string}> ?? []).map(fruit => fruit.nom),
+        sauces: (saucesResp.data as Array<{nom: string}> ?? []).map(sauce => sauce.nom),
+        cereales: (cerealesResp.data as Array<{nom: string}> ?? []).map(cereale => cereale.nom)
       }
-    } as ApiResponse<unknown>;
+    } as ApiResponse<{fruits: string[], sauces: string[], cereales: string[]}>;
   }
 }
 

@@ -103,46 +103,78 @@ export function CustomCreation({ isOpen, onClose }: CustomCreationProps) {
     }));
   };
 
-  const addToCart = () => {
-    const name = `Gourmet Création ${creation.size.charAt(0).toUpperCase() + creation.size.slice(1)}`;
-    const description = [
-      `Fruits: ${creation.fruits.join(', ') || 'Aucun'}`,
-      `Sauces: ${creation.sauces.join(', ') || 'Aucune'}`,
-      `Céréales: ${creation.cereales.join(', ') || 'Aucune'}`
-    ].join(' • ');
+  const addToCart = async () => {
+    try {
+      const { cartService } = await import('@/services/cart');
 
-    dispatch({
-      type: 'ADD_TO_CART',
-      payload: {
-        id: `creation-${Date.now()}`,
-        name,
-        description,
-        price: config.price,
+      // Trouver la taille sélectionnée pour obtenir son ID
+      const selectedSize = creationSizes.find(size => size.nom === creation.size);
+      if (!selectedSize) {
+        throw new Error('Taille non trouvée');
+      }
+
+      // Ajouter la création personnalisée via l'API backend
+      await cartService.addCustomCreation({
+        tailleId: selectedSize.id,
         quantity: creation.quantity,
-        image: '/src/assets/yogurt-creation.jpg'
-      }
-    });
+        price: config.price,
+        fruits: creation.fruits.length > 0 ? creation.fruits : undefined,
+        sauces: creation.sauces.length > 0 ? creation.sauces : undefined,
+        cereales: creation.cereales.length > 0 ? creation.cereales : undefined
+      });
 
-    dispatch({
-      type: 'ADD_TOAST',
-      payload: {
-        id: Date.now().toString(),
-        type: 'success',
-        message: `Gourmet Création ajouté au panier.`,
-        avatar: '/src/assets/milna-owner.jpg'
-      }
-    });
+      // Créer l'élément pour le state local (avec un ID temporaire qui sera remplacé lors du refresh)
+      const name = `Gourmet Création ${creation.size.charAt(0).toUpperCase() + creation.size.slice(1)}`;
+      const description = [
+        `Fruits: ${creation.fruits.join(', ') || 'Aucun'}`,
+        `Sauces: ${creation.sauces.join(', ') || 'Aucune'}`,
+        `Céréales: ${creation.cereales.join(', ') || 'Aucune'}`
+      ].join(' • ');
 
-    // Reset form
-    setCreation({
-      size: 'moyen',
-      fruits: [],
-      sauces: [],
-      cereales: [],
-      quantity: 1
-    });
+      dispatch({
+        type: 'ADD_TO_CART',
+        payload: {
+          id: `creation-temp-${Date.now()}`, // ID temporaire, sera remplacé lors du refresh du panier
+          name,
+          description,
+          price: config.price,
+          quantity: creation.quantity,
+          image: '/src/assets/yogurt-creation.jpg'
+        }
+      });
 
-    onClose();
+      dispatch({
+        type: 'ADD_TOAST',
+        payload: {
+          id: Date.now().toString(),
+          type: 'success',
+          message: `Gourmet Création ajouté au panier.`,
+          avatar: '/src/assets/milna-owner.jpg'
+        }
+      });
+
+      // Reset form
+      setCreation({
+        size: 'moyen',
+        fruits: [],
+        sauces: [],
+        cereales: [],
+        quantity: 1
+      });
+
+      onClose();
+    } catch (error) {
+      console.error('Erreur lors de l\'ajout de la création personnalisée:', error);
+      dispatch({
+        type: 'ADD_TOAST',
+        payload: {
+          id: Date.now().toString(),
+          type: 'error',
+          message: 'Erreur lors de l\'ajout au panier. Veuillez réessayer.',
+          avatar: '/src/assets/milna-owner.jpg'
+        }
+      });
+    }
   };
 
   const isValid = creation.fruits.length > 0 || creation.sauces.length > 0 || creation.cereales.length > 0;

@@ -39,6 +39,7 @@ class OrderController {
         utilisateurId: orderData.customer ? parseInt(orderData.customer.id) : undefined,
         nomClient: orderData.customer?.name || 'Client anonyme',
         telephoneClient: orderData.customer?.phone || 'Non spécifié',
+        statut: 'CONFIRMEE' as const, // Forcer le statut CONFIRMEE par défaut
         montantTotal: orderData.total,
         fraisLivraison: orderData.deliveryFee || 0,
         notes: orderData.notes || '',

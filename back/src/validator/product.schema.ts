@@ -10,7 +10,7 @@ export const ProductCreateSchema = z.object({
   description: z.string()
     .max(500, 'La description ne peut pas dépasser 500 caractères')
     .optional(),
-  image: z.string().url('L\'URL de l\'image n\'est pas valide').optional(),
+  image: z.string('L\'URL de l\'image n\'est pas valide').optional(),
   disponible: z.boolean().default(true),
   archive: z.boolean().default(false)
 });
@@ -26,7 +26,7 @@ export const ProductUpdateSchema = z.object({
   description: z.string()
     .max(500, 'La description ne peut pas dépasser 500 caractères')
     .optional(),
-  image: z.string().url('L\'URL de l\'image n\'est pas valide').optional(),
+  image: z.string('L\'URL de l\'image n\'est pas valide').optional(),
   disponible: z.boolean().optional(),
   archive: z.boolean().optional()
 });

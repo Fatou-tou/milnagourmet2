@@ -53,43 +53,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Listen for authUpdate events (login / refresh / register)
+  // Note: Le chargement du panier après connexion est géré dans AuthModal.tsx pour éviter les conflits
   useEffect(() => {
     const handleAuthUpdate = async (event: Event) => {
       const customEvent = event as CustomEvent;
       if (customEvent?.detail) {
         dispatch({ type: 'SET_USER', payload: customEvent.detail });
-
-        // Charger le panier depuis le backend pour les utilisateurs connectés
-        try {
-          const { cartService } = await import('@/services/cart');
-          const backendCart = await cartService.getCart();
-
-          if (backendCart && backendCart.items.length > 0) {
-            // Convertir le panier backend au format frontend
-            const frontendCartItems = backendCart.items.map(item => ({
-              id: item.id,
-              name: item.name,
-              price: item.price,
-              quantity: item.quantity,
-              image: item.image,
-              description: item.description
-            }));
-
-            // Calculer les totaux
-            const { calculateCartTotals } = await import('./appContextHelpers');
-            const deliveryFee = await calculateDeliveryFee(customEvent.detail);
-            const totals = calculateCartTotals(frontendCartItems, deliveryFee);
-
-            // Vider le panier actuel et charger depuis le backend
-            dispatch({ type: 'CLEAR_CART' });
-            frontendCartItems.forEach(item => {
-              dispatch({ type: 'ADD_TO_CART', payload: item });
-            });
-            dispatch({ type: 'UPDATE_DELIVERY_FEE', payload: deliveryFee });
-          }
-        } catch (error) {
-          console.error('Erreur lors du chargement du panier backend:', error);
-        }
+        // Le panier est chargé dans AuthModal.tsx après la connexion
       }
     };
 

@@ -36,8 +36,6 @@ const Profile = () => {
 
   // États pour les filtres des commandes
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'delivered' | 'preparing' | 'ready' | 'confirmed'>('all');
-  const [dateFilter, setDateFilter] = useState<'all' | 'week' | 'month' | '3months'>('all');
   const [sortBy, setSortBy] = useState<'date' | 'total'>('date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [userOrders, setUserOrders] = useState<Order[]>([]);
@@ -49,41 +47,18 @@ const Profile = () => {
 
     return userOrders
       .filter(order => {
-        // Filtre recherche
-        if (searchTerm && !order.id.toLowerCase().includes(searchTerm.toLowerCase())) {
+        // Par défaut, seulement les commandes confirmées et livrées
+        if (order.status !== 'confirmee' && order.status !== 'livree') {
           return false;
         }
 
-        // Filtre statut
-        if (statusFilter !== 'all' && order.status !== statusFilter) {
-          return false;
-        }
-
-        // Filtre date
-        if (dateFilter !== 'all') {
-          const orderDate = new Date(order.createdAt);
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-
-          switch (dateFilter) {
-            case 'week': {
-              const weekAgo = new Date(today);
-              weekAgo.setDate(today.getDate() - 7);
-              if (orderDate < weekAgo) return false;
-              break;
-            }
-            case 'month': {
-              const monthAgo = new Date(today);
-              monthAgo.setMonth(today.getMonth() - 1);
-              if (orderDate < monthAgo) return false;
-              break;
-            }
-            case '3months': {
-              const threeMonthsAgo = new Date(today);
-              threeMonthsAgo.setMonth(today.getMonth() - 3);
-              if (orderDate < threeMonthsAgo) return false;
-              break;
-            }
+        // Filtre recherche par nom de produit
+        if (searchTerm) {
+          const hasMatchingProduct = order.items.some(item =>
+            item?.name?.toLowerCase().includes(searchTerm.toLowerCase())
+          );
+          if (!hasMatchingProduct) {
+            return false;
           }
         }
 
@@ -112,7 +87,7 @@ const Profile = () => {
           return aValue > bValue ? -1 : aValue < bValue ? 1 : 0;
         }
       });
-  }, [userOrders, searchTerm, statusFilter, dateFilter, sortBy, sortOrder]);
+  }, [userOrders, searchTerm, sortBy, sortOrder]);
 
   // Fetch delivery zones
   useEffect(() => {
@@ -321,20 +296,28 @@ const Profile = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'delivered': return 'bg-green-100 text-green-800';
-      case 'preparing': return 'bg-blue-100 text-blue-800';
-      case 'ready': return 'bg-yellow-100 text-yellow-800';
-      case 'confirmed': return 'bg-purple-100 text-purple-800';
+      case 'delivered':
+      case 'livree': return 'bg-green-100 text-green-800';
+      case 'preparing':
+      case 'en_preparation': return 'bg-blue-100 text-blue-800';
+      case 'ready':
+      case 'prete': return 'bg-yellow-100 text-yellow-800';
+      case 'confirmed':
+      case 'confirmee': return 'bg-purple-100 text-purple-800';
       default: return 'bg-gray-100 text-gray-800';
     }
   };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'delivered': return <CheckCircle className="h-4 w-4" />;
-      case 'preparing': return <ShoppingBag className="h-4 w-4" />;
-      case 'ready': return <AlertTriangle className="h-4 w-4" />;
-      case 'confirmed': return <CheckCircle className="h-4 w-4" />;
+      case 'delivered':
+      case 'livree': return <CheckCircle className="h-4 w-4" />;
+      case 'preparing':
+      case 'en_preparation': return <ShoppingBag className="h-4 w-4" />;
+      case 'ready':
+      case 'prete': return <AlertTriangle className="h-4 w-4" />;
+      case 'confirmed':
+      case 'confirmee': return <CheckCircle className="h-4 w-4" />;
       default: return <XCircle className="h-4 w-4" />;
     }
   };
@@ -551,7 +534,7 @@ const Profile = () => {
                 <CardContent className="space-y-6">
                   {/* Filtres avancés */}
                   <div className="bg-muted/30 p-4 rounded-lg">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {/* Recherche */}
                       <div>
                         <Label className="text-sm font-medium mb-1 flex items-center">
@@ -559,50 +542,11 @@ const Profile = () => {
                           Rechercher
                         </Label>
                         <Input
-                          placeholder="ID commande..."
+                          placeholder="Nom du produit..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="h-9"
                         />
-                      </div>
-
-                      {/* Statut */}
-                      <div>
-                        <Label className="text-sm font-medium mb-1 flex items-center">
-                          <Filter className="h-4 w-4 mr-1" />
-                          Statut
-                        </Label>
-                        <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as 'all' | 'delivered' | 'preparing' | 'ready' | 'confirmed')}>
-                          <SelectTrigger className="h-9">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Tous</SelectItem>
-                            <SelectItem value="delivered">Livrées</SelectItem>
-                            <SelectItem value="preparing">En préparation</SelectItem>
-                            <SelectItem value="ready">Prêtes</SelectItem>
-                            <SelectItem value="confirmed">Confirmées</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      {/* Période */}
-                      <div>
-                        <Label className="text-sm font-medium mb-1 flex items-center">
-                          <Calendar className="h-4 w-4 mr-1" />
-                          Période
-                        </Label>
-                        <Select value={dateFilter} onValueChange={(value) => setDateFilter(value as 'all' | 'week' | 'month' | '3months')}>
-                          <SelectTrigger className="h-9">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="all">Toutes</SelectItem>
-                            <SelectItem value="week">Cette semaine</SelectItem>
-                            <SelectItem value="month">Ce mois</SelectItem>
-                            <SelectItem value="3months">3 derniers mois</SelectItem>
-                          </SelectContent>
-                        </Select>
                       </div>
 
                       {/* Tri */}
@@ -641,8 +585,6 @@ const Profile = () => {
                         size="sm"
                         onClick={() => {
                           setSearchTerm('');
-                          setStatusFilter('all');
-                          setDateFilter('all');
                           setSortBy('date');
                           setSortOrder('desc');
                         }}
@@ -675,7 +617,7 @@ const Profile = () => {
                               <div className="text-right">
                                 <p className="font-bold text-primary">{order.total} FCFA</p>
                                 <p className="text-sm text-muted-foreground">
-                                  {formatDate(order.createdAt)}
+                                  {formatDate(order.date)}
                                 </p>
                               </div>
                             </div>

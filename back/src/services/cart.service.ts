@@ -141,11 +141,68 @@ class CartService {
     }
   }
 
+  // Ajouter une création personnalisée au panier
+  async addCustomCreation(utilisateurId: number, creationData: {
+    tailleId: number;
+    quantite: number;
+    prix: number;
+    fruits?: string[];
+    sauces?: string[];
+    cereales?: string[];
+  }): Promise<void> {
+    try {
+      // Récupérer ou créer le panier
+      let cart = await this.cartRepository.findByUserId(utilisateurId);
+      if (!cart) {
+        cart = await this.cartRepository.create({ utilisateurId });
+      }
+
+      if (!cart) {
+        throw new Error('Panier introuvable après création');
+      }
+
+      // Ajouter la création personnalisée
+      await this.cartRepository.addCreation({
+        panierId: cart.id,
+        ...creationData
+      });
+    } catch (error) {
+      console.error('Erreur dans le service lors de l\'ajout d\'une création personnalisée:', error);
+      throw error;
+    }
+  }
+
+  // Mettre à jour une création personnalisée dans le panier
+  async updateCustomCreation(utilisateurId: number, creationId: number, updateData: {
+    quantite?: number;
+    prix?: number;
+    fruits?: string[];
+    sauces?: string[];
+    cereales?: string[];
+  }): Promise<void> {
+    try {
+      await this.cartRepository.updateCreation(creationId, updateData);
+    } catch (error) {
+      console.error('Erreur dans le service lors de la mise à jour d\'une création personnalisée:', error);
+      throw error;
+    }
+  }
+
+  // Supprimer une création personnalisée du panier
+  async removeCustomCreation(utilisateurId: number, creationId: number): Promise<void> {
+    try {
+      await this.cartRepository.removeCreation(creationId);
+    } catch (error) {
+      console.error('Erreur dans le service lors de la suppression d\'une création personnalisée:', error);
+      throw error;
+    }
+  }
+
   // Procédure de checkout avec validation du stock
   async checkout(utilisateurId: number): Promise<{ orderId: number; totalAmount: number }> {
     try {
       const cart = await this.cartRepository.findByUserId(utilisateurId);
-      if (!cart || !cart.elements || cart.elements.length === 0) {
+      if (!cart || ((!cart.elements || cart.elements.length === 0) && (!cart.creations || cart.creations.length === 0))) {
         throw new Error('Le panier est vide');
       }
 
@@ -153,20 +210,30 @@ class CartService {
       const { prisma } = await import('../config/database.js');
       let totalAmount = 0;
 
-      for (const element of cart.elements) {
-        const product = await prisma.produit.findUnique({
-          where: { id: element.produitId }
-        });
+      // Valider les produits réguliers
+      if (cart.elements) {
+        for (const element of cart.elements) {
+          const product = await prisma.produit.findUnique({
+            where: { id: element.produitId }
+          });
 
-        if (!product) {
-          throw new Error(`Produit ${element.produitId} non trouvé`);
+          if (!product) {
+            throw new Error(`Produit ${element.produitId} non trouvé`);
+          }
+
+          if (!product.disponible) {
+            throw new Error(`Le produit ${product.nom} n'est pas disponible`);
+          }
+
+          totalAmount += element.prix * element.quantite;
         }
+      }
 
-        if (!product.disponible) {
-          throw new Error(`Le produit ${product.nom} n'est pas disponible`);
+      // Calculer le total des créations personnalisées
+      if (cart.creations) {
+        for (const creation of cart.creations) {
+          totalAmount += creation.prix * creation.quantite;
         }
-
-        totalAmount += element.prix * element.quantite;
       }
 
       // Créer la commande
@@ -176,13 +243,35 @@ class CartService {
           nomClient: '', // À remplir depuis les données utilisateur
           telephoneClient: '', // À remplir depuis les données utilisateur
           montantTotal: totalAmount,
-          elements: {
+          elements: cart.elements ? {
             create: cart.elements.map(element => ({
               produitId: element.produitId,
               quantite: element.quantite,
               prix: element.prix
             }))
-          }
+          } : undefined,
+          creationsPersonnalisees: cart.creations ? {
+            create: cart.creations.map(creation => ({
+              tailleId: creation.tailleId,
+              quantite: creation.quantite,
+              prix: creation.prix,
+              fruits: creation.fruits ? {
+                create: JSON.parse(creation.fruits).map((fruitName: string) => ({
+                  fruit: { connect: { nom: fruitName } }
+                }))
+              } : undefined,
+              sauces: creation.sauces ? {
+                create: JSON.parse(creation.sauces).map((sauceName: string) => ({
+                  sauce: { connect: { nom: sauceName } }
+                }))
+              } : undefined,
+              cereales: creation.cereales ? {
+                create: JSON.parse(creation.cereales).map((cerealeName: string) => ({
+                  cereale: { connect: { nom: cerealeName } }
+                }))
+              } : undefined
+            }))
+          } : undefined
         }
       });
 

@@ -173,7 +173,7 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
              if (backendCart) {
                // Convertir le panier backend au format frontend
                const frontendCartItems = backendCart.items.map(item => ({
-                 id: item.id,
+                 id: item.id.includes('creation') ? item.id : `${item.id}-${Date.now()}`, // Ajouter timestamp pour les produits réguliers
                  name: item.name,
                  price: item.price,
                  quantity: item.quantity,
@@ -202,6 +202,9 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                dispatch({ type: 'UPDATE_DELIVERY_FEE', payload: deliveryFee });
 
                // Supprimer le panier guest du localStorage
+               localStorage.removeItem('milna-cart');
+             } else {
+               // Supprimer quand même le panier guest du localStorage
                localStorage.removeItem('milna-cart');
              }
            } catch (cartError) {

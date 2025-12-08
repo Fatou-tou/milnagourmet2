@@ -94,7 +94,7 @@ export interface Order {
   } | null;
   items: CartItem[];
   total: number;
-  status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'delivered' | 'cancelled';
+  status: 'pending' | 'confirmed' | 'preparing' | 'ready' | 'delivered' | 'cancelled' | 'confirmee' | 'livree' | 'en_preparation' | 'prete' | 'en_attente' | 'annulee';
   date: string;
   notes: string;
   // Propriétés pour la compatibilité descendante
