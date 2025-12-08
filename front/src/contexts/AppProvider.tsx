@@ -7,24 +7,7 @@ import { AppContext } from './AppContextValue';
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
 
-  // Persistence du panier
-  useEffect(() => {
-    const savedCart = localStorage.getItem('milna-cart');
-    if (savedCart) {
-      try {
-        const cart = JSON.parse(savedCart);
-        cart.items.forEach((item: CartItem) => {
-          dispatch({ type: 'ADD_TO_CART', payload: item });
-        });
-      } catch (error) {
-        console.error('Erreur lors du chargement du panier:', error);
-      }
-    }
-  }, []);
 
-  useEffect(() => {
-    localStorage.setItem('milna-cart', JSON.stringify(state.cart));
-  }, [state.cart]);
 
   // L'utilisateur est maintenant géré uniquement via AuthContext
   // Les données utilisateur sont récupérées depuis l'API quand nécessaire

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, User as UserIcon, Phone, MapPin, Lock, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useApp } from '@/contexts/useApp';
+import { cartService } from '@/services/cartService';
 import { cn } from '@/lib/utils';
 import { DeliveryZone } from '@/types';
 import { deliveryZoneService } from '@/services/deliveryZone';
@@ -137,18 +138,10 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
            confirmPassword: formData.confirmPassword
          });
        } else {
-         // Récupérer le panier guest depuis le localStorage
-         const guestCart = localStorage.getItem('milna-cart');
-         let parsedGuestCart = undefined;
-         if (guestCart) {
-           try {
-             const cartData = JSON.parse(guestCart);
-             // Si le panier est stocké comme objet avec items, extraire le tableau items
-             parsedGuestCart = Array.isArray(cartData) ? cartData : cartData.items || [];
-           } catch (error) {
-             console.warn('Erreur lors du parsing du panier guest:', error);
-           }
-         }
+         // Récupérer le panier guest depuis useLocalCart
+         const { getLocalCartItems, clearLocalCart } = await import('@/hooks/useLocalCart');
+         const guestCartItems = getLocalCartItems();
+         const parsedGuestCart = guestCartItems.length > 0 ? guestCartItems : undefined;
 
          response = await login({
            telephone: formData.telephone,
@@ -201,16 +194,16 @@ export function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalP
                // Mettre à jour les frais de livraison
                dispatch({ type: 'UPDATE_DELIVERY_FEE', payload: deliveryFee });
 
-               // Supprimer le panier guest du localStorage
-               localStorage.removeItem('milna-cart');
-             } else {
-               // Supprimer quand même le panier guest du localStorage
-               localStorage.removeItem('milna-cart');
-             }
+             // Supprimer le panier guest du localStorage
+             clearLocalCart();
+           } else {
+             // Supprimer quand même le panier guest du localStorage
+             clearLocalCart();
+           }
            } catch (cartError) {
              console.error('Erreur lors du chargement du panier fusionné:', cartError);
              // En cas d'erreur, vider quand même le panier guest
-             localStorage.removeItem('milna-cart');
+             clearLocalCart();
            }
          }
        }

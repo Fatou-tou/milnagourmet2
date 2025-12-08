@@ -1,4 +1,4 @@
-import { useLocalCart, LocalCartItem } from '@/hooks/useLocalCart';
+import { LocalCartItem, persistCart, clearLocalCart, getLocalCartItems } from '../hooks/useLocalCart';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -18,7 +18,6 @@ export interface CartResponse {
 }
 
 class CartService {
-  private localCart = useLocalCart();
 
   /**
    * Obtenir le panier (connecté ou guest)
@@ -69,7 +68,16 @@ class CartService {
 
       if (response.status === 401) {
         // Utilisateur non connecté, ajouter au panier guest
-        this.localCart.addItem(item);
+        const currentCart = getLocalCartItems();
+        const existingItem = currentCart.find(i => i.id === item.id);
+        let newCartItems;
+
+        if (existingItem) {
+          newCartItems = currentCart.map(i => i.id === item.id ? { ...i, quantity: item.quantity } : i);
+        } else {
+          newCartItems = [...currentCart, item];
+        }
+        persistCart({ items: newCartItems, updatedAt: Date.now() });
         return;
       }
 
@@ -79,7 +87,16 @@ class CartService {
     } catch (error) {
       console.error('Erreur lors de l\'ajout au panier:', error);
       // Fallback au panier guest
-      this.localCart.addItem(item);
+      const currentCart = getLocalCartItems();
+      const existingItem = currentCart.find(i => i.id === item.id);
+      let newCartItems;
+
+      if (existingItem) {
+        newCartItems = currentCart.map(i => i.id === item.id ? { ...i, quantity: item.quantity } : i);
+      } else {
+        newCartItems = [...currentCart, item];
+      }
+      persistCart({ items: newCartItems, updatedAt: Date.now() });
     }
   }
 
@@ -102,7 +119,9 @@ class CartService {
 
       if (response.status === 401) {
         // Utilisateur non connecté, mettre à jour le panier guest
-        this.localCart.updateQuantity(productId, quantity);
+        const currentCart = getLocalCartItems();
+        const newCartItems = currentCart.map(i => i.id === productId ? { ...i, quantity } : i);
+        persistCart({ items: newCartItems, updatedAt: Date.now() });
         return;
       }
 
@@ -112,7 +131,9 @@ class CartService {
     } catch (error) {
       console.error('Erreur lors de la mise à jour du panier:', error);
       // Fallback au panier guest
-      this.localCart.updateQuantity(productId, quantity);
+      const currentCart = getLocalCartItems();
+      const newCartItems = currentCart.map(i => i.id === productId ? { ...i, quantity } : i);
+      persistCart({ items: newCartItems, updatedAt: Date.now() });
     }
   }
 
@@ -131,7 +152,13 @@ class CartService {
 
       if (response.status === 401) {
         // Utilisateur non connecté, supprimer du panier guest
-        this.localCart.removeItem(productId);
+        const currentCart = getLocalCartItems();
+        const newCartItems = currentCart.filter(i => i.id !== productId);
+        if (newCartItems.length === 0) {
+          clearLocalCart();
+        } else {
+          persistCart({ items: newCartItems, updatedAt: Date.now() });
+        }
         return;
       }
 
@@ -141,7 +168,13 @@ class CartService {
     } catch (error) {
       console.error('Erreur lors de la suppression du panier:', error);
       // Fallback au panier guest
-      this.localCart.removeItem(productId);
+      const currentCart = getLocalCartItems();
+      const newCartItems = currentCart.filter(i => i.id !== productId);
+      if (newCartItems.length === 0) {
+        clearLocalCart();
+      } else {
+        persistCart({ items: newCartItems, updatedAt: Date.now() });
+      }
     }
   }
 
@@ -160,7 +193,7 @@ class CartService {
 
       if (response.status === 401) {
         // Utilisateur non connecté, vider le panier guest
-        this.localCart.clearCart();
+        clearLocalCart();
         return;
       }
 
@@ -170,7 +203,7 @@ class CartService {
     } catch (error) {
       console.error('Erreur lors du vidage du panier:', error);
       // Fallback au panier guest
-      this.localCart.clearCart();
+      clearLocalCart();
     }
   }
 
@@ -205,18 +238,19 @@ class CartService {
    */
   async mergeGuestCart(): Promise<void> {
     try {
-      const guestItems = this.localCart.getItems();
+      const guestItems = getLocalCartItems();
       if (guestItems.length === 0) {
         return;
       }
 
       // Ajouter chaque article du panier guest au panier utilisateur
       for (const item of guestItems) {
+        // Utiliser la version backend de addToCart pour la fusion
         await this.addToCart(item);
       }
 
       // Vider le panier guest
-      this.localCart.clearCart();
+      clearLocalCart();
     } catch (error) {
       console.error('Erreur lors de la fusion du panier:', error);
     }

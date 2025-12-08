@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
 
 const CART_STORAGE_KEY = 'milna-guest-cart';
 const CART_EXPIRY_KEY = 'milna-guest-cart-expiry';
@@ -19,9 +19,65 @@ export interface LocalCart {
 }
 
 /**
+ * Persister le panier dans localStorage avec expiration
+ */
+export function persistCart(cart: LocalCart) {
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    const expiryTime = Date.now() + CART_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
+    localStorage.setItem(CART_EXPIRY_KEY, expiryTime.toString());
+  } catch (error) {
+    console.error('Erreur lors de la sauvegarde du panier:', error);
+  }
+}
+
+/**
+ * Charger le panier depuis localStorage, en vérifiant l'expiration
+ */
+export function loadCart(): LocalCart | null {
+  try {
+    const stored = localStorage.getItem(CART_STORAGE_KEY);
+    const expiry = localStorage.getItem(CART_EXPIRY_KEY);
+
+    if (!stored || !expiry) {
+      return null;
+    }
+
+    // Vérifier l'expiration
+    const expiryTime = parseInt(expiry, 10);
+    if (Date.now() > expiryTime) {
+      // Panier expiré
+      clearLocalCart();
+      return null;
+    }
+
+    const parsed = JSON.parse(stored) as LocalCart;
+    return parsed;
+  } catch (error) {
+    console.error('Erreur lors du chargement du panier:', error);
+    return null;
+  }
+}
+
+/**
+ * Vider complètement le panier
+ */
+export function clearLocalCart() {
+  localStorage.removeItem(CART_STORAGE_KEY);
+  localStorage.removeItem(CART_EXPIRY_KEY);
+}
+
+/**
+ * Obtenir tous les articles du panier local
+ */
+export function getLocalCartItems(): LocalCartItem[] {
+  const cart = loadCart();
+  return cart?.items || [];
+}
+
+/**
  * Hook pour gérer le panier en localStorage
  * Utilisé pour les utilisateurs non connectés (guests)
- * Expire après 7 jours d'inactivité
  */
 export function useLocalCart() {
   const [cart, setCart] = useState<LocalCart | null>(null);
@@ -29,39 +85,9 @@ export function useLocalCart() {
 
   // Initialiser le panier depuis localStorage
   useEffect(() => {
-    const loadCart = () => {
-      try {
-        const stored = localStorage.getItem(CART_STORAGE_KEY);
-        const expiry = localStorage.getItem(CART_EXPIRY_KEY);
-
-        if (!stored || !expiry) {
-          setCart(null);
-          setIsLoading(false);
-          return;
-        }
-
-        // Vérifier l'expiration
-        const expiryTime = parseInt(expiry, 10);
-        if (Date.now() > expiryTime) {
-          // Panier expiré
-          localStorage.removeItem(CART_STORAGE_KEY);
-          localStorage.removeItem(CART_EXPIRY_KEY);
-          setCart(null);
-          setIsLoading(false);
-          return;
-        }
-
-        const parsed = JSON.parse(stored) as LocalCart;
-        setCart(parsed);
-      } catch (error) {
-        console.error('Erreur lors du chargement du panier:', error);
-        setCart(null);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadCart();
+    const loadedCart = loadCart();
+    setCart(loadedCart);
+    setIsLoading(false);
   }, []);
 
   /**
@@ -70,6 +96,8 @@ export function useLocalCart() {
   const addItem = (item: LocalCartItem) => {
     setCart(prev => {
       const newCart = prev || { items: [], updatedAt: Date.now() };
+      
+      // Logique de fusion: si l'ID existe, mettre à jour la quantité
       const existingIndex = newCart.items.findIndex(i => i.id === item.id);
 
       if (existingIndex >= 0) {
@@ -100,7 +128,7 @@ export function useLocalCart() {
       };
 
       if (newCart.items.length === 0) {
-        clearCart();
+        clearLocalCart();
         return null;
       }
 
@@ -138,8 +166,7 @@ export function useLocalCart() {
    * Vider complètement le panier
    */
   const clearCart = () => {
-    localStorage.removeItem(CART_STORAGE_KEY);
-    localStorage.removeItem(CART_EXPIRY_KEY);
+    clearLocalCart();
     setCart(null);
   };
 
@@ -181,17 +208,4 @@ export function useLocalCart() {
     getTotal,
     getItemCount,
   };
-}
-
-/**
- * Persister le panier dans localStorage avec expiration
- */
-function persistCart(cart: LocalCart) {
-  try {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    const expiryTime = Date.now() + CART_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
-    localStorage.setItem(CART_EXPIRY_KEY, expiryTime.toString());
-  } catch (error) {
-    console.error('Erreur lors de la sauvegarde du panier:', error);
-  }
 }
